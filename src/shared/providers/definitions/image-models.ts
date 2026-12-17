@@ -113,7 +113,12 @@ export function getOpenAIImageSizeForRatio(modelId: string, aspectRatio: string)
 }
 
 export function getSeedreamImageSizeForRatio(modelId: string, aspectRatio: string | undefined): ImageSize | undefined {
-  if (!isSeedreamImageModel(modelId) || !aspectRatio || aspectRatio === 'auto') return undefined
+  if (!aspectRatio || aspectRatio === 'auto') return undefined
+  if (!isSeedreamImageModel(modelId)) {
+    // Endpoint-style ids (e.g. ep-xxxx) point at an unknown Seedream variant. Use the
+    // lite-range sizes, which are also valid for the standard models' pixel range.
+    return SEEDREAM_LITE_SIZES[aspectRatio]
+  }
   return (isSeedreamLiteImageModel(modelId) ? SEEDREAM_LITE_SIZES : SEEDREAM_SIZES)[aspectRatio]
 }
 

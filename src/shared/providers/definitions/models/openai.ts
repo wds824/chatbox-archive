@@ -12,7 +12,7 @@ import { normalizeOpenAIApiHostAndPath } from '../../../utils/llm_utils'
 import { normalizeOpenAIReasoningOptions } from '../../../utils/reasoning-control'
 import { isSeedreamImageModel } from '../image-models'
 import { getOpenAIImageGenerationOptions } from './openai-compatible-image'
-import { paintSeedreamImage } from './seedream-image'
+import { isSeedreamImageEndpoint, paintSeedreamImage } from './seedream-image'
 
 interface Options {
   apiKey: string
@@ -105,7 +105,10 @@ export default class OpenAI extends AbstractAISDKModel {
     signal?: AbortSignal,
     callback?: (picBase64: string) => void | Promise<void>
   ): Promise<string[]> {
-    if (isSeedreamImageModel(this.options.model.modelId)) {
+    if (
+      isSeedreamImageModel(this.options.model.modelId) ||
+      isSeedreamImageEndpoint(this.options.apiHost)
+    ) {
       return paintSeedreamImage(
         {
           apiKey: this.options.apiKey,

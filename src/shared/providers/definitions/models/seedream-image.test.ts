@@ -34,6 +34,38 @@ describe('Seedream image API', () => {
     expect(getSeedreamImageEndpoint('https://tokenhub.tencentmaas.com/v1/wand/si-image/generation/')).toBe(
       'https://tokenhub.tencentmaas.com/v1/wand/si-image/generation'
     )
+    expect(
+      getSeedreamImageEndpoint('https://tokenhub.tencentmaas.com', '/v1/wand/si-image/generation')
+    ).toBe('https://tokenhub.tencentmaas.com/v1/wand/si-image/generation')
+  })
+
+  it('supports endpoint-style model ids when the custom provider path is the Seedream endpoint', async () => {
+    const dependencies = createDependencies()
+    vi.mocked(dependencies.request.apiRequest).mockResolvedValue(
+      new Response(JSON.stringify({ data: [{ b64_json: 'AQID', output_format: 'png' }] }), { status: 200 })
+    )
+    const instance = new CustomOpenAI(
+      {
+        apiKey: 'tokenhub-key',
+        apiHost: 'https://tokenhub.tencentmaas.com/',
+        apiPath: '/v1/wand/si-image/generation',
+        model: { modelId: 'ep-o7hedgp8', type: 'image', apiStyle: 'openai' },
+        useProxy: false,
+      },
+      dependencies
+    )
+
+    await expect(instance.paint({ prompt: 'cat', num: 1, aspectRatio: '16:9' })).resolves.toEqual([
+      'data:image/png;base64,AQID',
+    ])
+    expect(dependencies.request.apiRequest).toHaveBeenCalledWith(
+      expect.objectContaining({
+        url: 'https://tokenhub.tencentmaas.com/v1/wand/si-image/generation',
+        body: expect.stringContaining('"model":"ep-o7hedgp8"'),
+      })
+    )
+    const body = JSON.parse(String(vi.mocked(dependencies.request.apiRequest).mock.calls[0][0].body))
+    expect(body).toMatchObject({ model: 'ep-o7hedgp8', prompt: 'cat', size: '2560x1440' })
   })
 
   it('sends the documented generation payload and returns a data URL', async () => {

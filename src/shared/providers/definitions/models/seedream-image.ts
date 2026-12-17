@@ -14,6 +14,7 @@ export interface SeedreamImagePaintParams {
 export interface SeedreamImagePaintOptions {
   apiKey: string
   apiHost: string
+  apiPath?: string
   modelId: string
   fetch: typeof globalThis.fetch
   headers?: Record<string, string>
@@ -33,8 +34,22 @@ type SeedreamImageResponse = {
 
 const SEEDREAM_IMAGE_PATH = '/wand/si-image/generation'
 
-export function getSeedreamImageEndpoint(apiHost: string): string {
+export function isSeedreamImageEndpoint(apiHost: string | undefined, apiPath?: string): boolean {
+  return (
+    Boolean(apiHost?.includes('tokenhub.tencentmaas.com')) ||
+    Boolean(apiHost?.includes(SEEDREAM_IMAGE_PATH)) ||
+    Boolean(apiPath?.includes(SEEDREAM_IMAGE_PATH))
+  )
+}
+
+export function getSeedreamImageEndpoint(apiHost: string, apiPath?: string): string {
   const trimmed = apiHost.trim().replace(/\/+$/, '')
+  const trimmedPath = apiPath?.trim()
+  if (trimmedPath?.includes(SEEDREAM_IMAGE_PATH)) {
+    const rest = trimmedPath.slice(trimmedPath.indexOf(SEEDREAM_IMAGE_PATH))
+    if (trimmed.endsWith('/v1')) return `${trimmed}${rest}`
+    return `${trimmed}/v1${rest}`
+  }
   if (trimmed.endsWith(SEEDREAM_IMAGE_PATH)) return trimmed
   if (trimmed.endsWith('/v1')) return `${trimmed}${SEEDREAM_IMAGE_PATH}`
   return `${trimmed}/v1${SEEDREAM_IMAGE_PATH}`
@@ -76,7 +91,7 @@ export async function paintSeedreamImage(
   signal?: AbortSignal,
   callback?: (picBase64: string) => void | Promise<void>
 ): Promise<string[]> {
-  const endpoint = getSeedreamImageEndpoint(options.apiHost)
+  const endpoint = getSeedreamImageEndpoint(options.apiHost, options.apiPath)
   const model = getSeedreamRequestModelId(options.modelId)
   const images = params.images?.map((image) => image.imageUrl).filter((url) => url.trim().length > 0)
   const size = getSeedreamImageSizeForRatio(options.modelId, params.aspectRatio)
