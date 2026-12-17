@@ -17,7 +17,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-latest
+          - os: macos-15
             platform: mac
           - os: windows-latest
             platform: win
@@ -61,15 +61,15 @@ jobs:
             ARCH_FLAG="--x64"
           fi
           echo "Packaging macOS $ARCH"
-          pnpm exec electron-builder build --publish never --mac "$ARCH_FLAG"
+          pnpm exec electron-builder build --publish never --mac dmg zip "$ARCH_FLAG"
 
       - name: Package (Windows x64)
         if: matrix.platform == 'win'
-        run: pnpm exec electron-builder build --publish never --win --x64
+        run: pnpm exec electron-builder build --publish never --win nsis --x64
 
       - name: Package (Linux x64)
         if: matrix.platform == 'linux'
-        run: pnpm exec electron-builder build --publish never --linux --x64
+        run: pnpm exec electron-builder build --publish never --linux AppImage deb --x64
 
       - name: Upload installers
         uses: actions/upload-artifact@v4
