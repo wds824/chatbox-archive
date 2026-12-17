@@ -1,15 +1,14 @@
 /**
  * beforePack hook for electron-builder.
  *
- * With pnpm's node-linker=hoisted, dependencies declared in
- * release/app/package.json get hoisted to the workspace root
- * node_modules/ instead of release/app/node_modules/.
- * electron-builder only packages release/app/node_modules/,
- * so transitive deps like detect-libc, node-fetch, zod end up
- * missing from the asar.
+ * electron-builder only packages release/app/node_modules/ and resolves
+ * its dependency tree via `pnpm list` in release/app/. Because release/app
+ * has its own pnpm workspace + lockfile (imported from package-lock.json),
+ * we install its production dependencies with pnpm's hoisted linker so the
+ * flat node_modules/ and pnpm metadata are both present before packaging.
  *
- * This script runs `npm ci --omit=dev` in release/app/
- * to create a complete, flat node_modules/ before packaging,
+ * This script runs `pnpm install --prod --frozen-lockfile --ignore-scripts`
+ * in release/app/ to create a complete, flat node_modules/ before packaging,
  * then removes dev-only artifacts that shouldn't ship. It uses the effective
  * registry from the workspace root so local and CI installs follow the same
  * registry selection as the root pnpm install.
@@ -24,16 +23,19 @@ exports.default = async function ensureAppDeps(context) {
   const projectDir = path.join(appDir, '..', '..')
   const nodeModulesDir = path.join(appDir, 'node_modules')
 
-  // Remove pnpm's incomplete hoisted node_modules if it exists
   if (fs.existsSync(nodeModulesDir)) {
     fs.rmSync(nodeModulesDir, { recursive: true, force: true })
   }
 
   console.log('[ensure-app-deps] Installing production dependencies in release/app/ ...')
-  execSync('npm ci --omit=dev --ignore-scripts', {
+  execSync('pnpm install --prod --frozen-lockfile --ignore-scripts --config.node-linker=hoisted', {
     cwd: appDir,
     stdio: 'inherit',
-    env: { ...process.env, npm_config_registry: getProjectRegistry(projectDir) },
+    env: {
+      ...process.env,
+      COREPACK_ENABLE_STRICT: '0',
+      npm_config_registry: getProjectRegistry(projectDir),
+    },
   })
 
   verifyInstalledRuntimeDeps(appDir)
@@ -74,22 +76,17 @@ function getProjectRegistry(projectDir, options = {}) {
 }
 
 /**
- * Guard against version skew between release/app/package-lock.json (used by
- * `npm ci` to materialize node_modules) and the root pnpm-lock.yaml (used by
- * electron-builder's pnpm node-module collector).
- *
- * electron-builder detects this repo as a pnpm workspace and resolves the
- * packaged dependency tree via `pnpm list`, while the physical node_modules is
- * created by npm. If the two lockfiles resolve a package to different versions,
- * the collector cannot find the expected version on disk and silently drops the
+ * Guard against version skew between release/app/package-lock.json and the
+ * release/app pnpm-lock.yaml used by electron-builder's pnpm node-module
+ * collector. The pnpm lockfile is imported from package-lock.json so both
+ * lockfiles describe the same dependency versions; if they drift apart the
+ * collector cannot find the expected version on disk and silently drops the
  * package from the asar — e.g. ws@8.20.0 on disk vs ws@8.19.0 expected caused
  * `Cannot find module 'ws'` at app startup. Keep the versions aligned (e.g.
  * via "overrides" in release/app/package.json); this check makes any future
  * skew fail the build loudly instead of shipping a broken app.
  *
- * `pnpm list` runs after `npm ci` has replaced release/app/node_modules, so the
- * directory has no pnpm install metadata; `--lockfile-only` makes pnpm build
- * the tree from the lockfile instead of inspecting node_modules, which keeps
+ * `pnpm list --lockfile-only` reads the pnpm lockfile directly, which keeps
  * this check reliable regardless of the node_modules state.
  *
  * Type-only packages (@types/*, undici-types) are excluded: they are removed
