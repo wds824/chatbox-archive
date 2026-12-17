@@ -10,11 +10,13 @@ import type { ProviderModelInfo } from '../../../types'
 import type { ModelDependencies } from '../../../types/adapters'
 import { normalizeOpenAIApiHostAndPath } from '../../../utils/llm_utils'
 import { pickOpenAICompatibleReasoningOptions } from '../../../utils/reasoning-control'
+import { isSeedreamImageModel } from '../image-models'
 import {
   compatibleImageApiHeaders,
   createOpenAICompatibleImageModel,
   getOpenAIImageGenerationOptions,
 } from './openai-compatible-image'
+import { paintSeedreamImage } from './seedream-image'
 
 interface Options {
   apiKey: string
@@ -125,6 +127,28 @@ export default class CustomOpenAI extends AbstractAISDKModel {
       apiKey: this.options.apiKey,
       fetch: createFetchWithProxy(this.options.useProxy, this.dependencies),
     }
+  }
+
+  public async paint(
+    params: { prompt: string; images?: { imageUrl: string }[]; num: number; aspectRatio?: string },
+    signal?: AbortSignal,
+    callback?: (picBase64: string) => void | Promise<void>
+  ): Promise<string[]> {
+    if (isSeedreamImageModel(this.options.model.modelId)) {
+      return paintSeedreamImage(
+        {
+          apiKey: this.options.apiKey,
+          apiHost: this.options.apiHost,
+          modelId: this.options.model.modelId,
+          fetch: createFetchWithProxy(this.options.useProxy, this.dependencies),
+          headers: compatibleImageApiHeaders(this.options.apiHost),
+        },
+        params,
+        signal,
+        callback
+      )
+    }
+    return super.paint(params, signal, callback)
   }
 
   protected getImageModel() {

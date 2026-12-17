@@ -1,6 +1,10 @@
 import { isUsingOAuth, mergeSharedOAuthProviderSettings } from '@shared/oauth'
 import type { PlatformType } from '@shared/platform'
-import { getRatioOptionsForModel } from '@shared/providers/definitions/image-models'
+import {
+  getRatioOptionsForModel,
+  getSeedreamImageCapabilities,
+  isSeedreamImageModel,
+} from '@shared/providers/definitions/image-models'
 import {
   type ImageGenerationModel,
   type ImageModelCapabilities,
@@ -63,11 +67,13 @@ export type RemoteImageModels = Partial<Record<ModelProviderEnum, readonly Image
 export function manualImageModelToOption(
   model: ProviderModelInfo & { description?: string; pointsPerImage?: number }
 ): ImageModelOption {
+  const capabilities = getSeedreamImageCapabilities(model.modelId)
   return {
     modelId: model.modelId,
     displayName: model.nickname || model.modelId,
     ...(model.description ? { description: model.description } : {}),
     ...(model.pointsPerImage !== undefined ? { pointsPerImage: model.pointsPerImage } : {}),
+    ...(capabilities ? { capabilities } : {}),
   }
 }
 
@@ -196,6 +202,11 @@ export function supportsImageReferenceInput(
   capabilities?: ImageModelCapabilities
 ): boolean {
   if (model.provider === ModelProviderEnum.ChatboxAI) {
+    return (
+      capabilities === undefined || (capabilities.inputReferences !== null && capabilities.inputReferences.max !== 0)
+    )
+  }
+  if (isSeedreamImageModel(model.modelId)) {
     return (
       capabilities === undefined || (capabilities.inputReferences !== null && capabilities.inputReferences.max !== 0)
     )

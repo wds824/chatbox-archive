@@ -7,6 +7,7 @@ import {
 import { throwIfAborted } from '@chatbox/core/utils/abort'
 import { mergeSharedOAuthProviderSettings } from '@shared/oauth'
 import type { PlatformType } from '@shared/platform'
+import { getSeedreamImageCapabilities } from '@shared/providers/definitions/image-models'
 import {
   type ImageGenerationModel,
   type ImageModelCapabilities,
@@ -101,6 +102,8 @@ export async function getImageModelCapabilities(
   signal?: AbortSignal
 ): Promise<ImageModelCapabilities | undefined> {
   throwIfAborted(signal)
+  const seedreamCapabilities = getSeedreamImageCapabilities(model.modelId)
+  if (seedreamCapabilities) return seedreamCapabilities
   if (model.provider !== ModelProviderEnum.OpenRouter) return undefined
   const models = await waitForCatalog(loadRemoteModels(ModelProviderEnum.OpenRouter, settings), signal)
   return models.find((option) => option.modelId === model.modelId)?.capabilities

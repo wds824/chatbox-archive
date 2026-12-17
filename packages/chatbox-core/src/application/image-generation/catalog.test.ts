@@ -187,5 +187,12 @@ describe('shared image catalog', () => {
     for (const provider of ['openai', 'gemini', 'custom-responses']) {
       expect(supportsImageReferenceInput({ provider, modelId: 'image' }, capabilities)).toBe(false)
     }
+    expect(supportsImageReferenceInput({ provider: 'custom-seedream', modelId: 'seedream-image-v5.5' })).toBe(true)
+    expect(
+      supportsImageReferenceInput(
+        { provider: 'custom-seedream', modelId: 'seedream-image-v5.0-lite' },
+        { aspectRatio: null, inputReferences: null }
+      )
+    ).toBe(false)
   })
 })
