@@ -48,6 +48,7 @@ jobs:
             - 自定义添加的供应商在所有支持的思考模型上增加 max（最大）档位
             - 未登录（且未激活 license）时不在模型列表展示内置 Chatbox AI 模型
             - 设置页的 Chatbox AI 菜单移动到最后一个位置
+            - 默认打开设置时进入模型提供商页面
 
             构建提交：${{ inputs.commit_sha }}
             构建工作流运行：https://github.com/wds824/chatbox/actions/runs/${{ inputs.run_id }}
