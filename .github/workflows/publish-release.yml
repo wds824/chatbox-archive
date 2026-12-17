@@ -1,0 +1,66 @@
+name: Publish Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Build Installers workflow run ID containing the installers
+        required: true
+        type: string
+      tag:
+        description: Release tag to create
+        required: true
+        type: string
+      commit_sha:
+        description: Commit SHA the release tag should point to
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    name: Publish GitHub Release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download installer artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p dist
+          gh run download "${{ inputs.run_id }}" --repo "${{ github.repository }}" -n chatbox-mac-installers -D dist
+          gh run download "${{ inputs.run_id }}" --repo "${{ github.repository }}" -n chatbox-win-installers -D dist
+          gh run download "${{ inputs.run_id }}" --repo "${{ github.repository }}" -n chatbox-linux-installers -D dist
+          ls -lh dist
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag }}
+          target_commitish: ${{ inputs.commit_sha }}
+          name: Chatbox 1.25.0 (Reasoning Max / PR #4047)
+          body: |
+            基于 chatboxai/chatbox 最新 main (1120dbe6) 合并 PR #4047，为 Claude 增加 xhigh（极高）/ max（最大）思考档位，五档思考强度支持 Fable 5.2 / Opus 5.5 / Sonnet 5.5 / Opus 4.7+ / Sonnet 5+ 等模型。
+
+            构建提交：cd6996b3
+            构建工作流运行：https://github.com/wds824/chatbox/actions/runs/${{ inputs.run_id }}
+
+            安装包：
+            - macOS (arm64): dmg / zip（已修复未签名构建的 ad-hoc 签名加载问题，可正常运行）
+            - Windows (x64): Setup exe
+            - Linux (x64): AppImage / deb
+
+            说明：这是未签名的 fork 构建版本（macOS 使用 ad-hoc 签名，Windows/Linux 未签名）。
+          files: |
+            dist/*.dmg
+            dist/*.dmg.blockmap
+            dist/*.zip
+            dist/*.zip.blockmap
+            dist/*.exe
+            dist/*.exe.blockmap
+            dist/*.AppImage
+            dist/*.deb
+          fail_on_unmatched_files: true
+          overwrite_files: true
