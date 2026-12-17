@@ -1,4 +1,5 @@
 import NiceModal from '@ebay/nice-modal-react'
+import { selectIsSignedIn } from '@chatbox/react/stores'
 import { Combobox, Flex, SegmentedControl, Stack, Text, TextInput, useCombobox } from '@mantine/core'
 import { TestId } from '@shared/automation/testids'
 import { ModelProviderEnum } from '@shared/types'
@@ -31,6 +32,7 @@ import useChatboxAIModels from '@/hooks/useChatboxAIModels'
 import { useProviders } from '@/hooks/useProviders'
 import { useIsSmallScreen } from '@/hooks/useScreenChange'
 import { GLASS_HOST_CLASS } from '@/lib/glass-surface'
+import { useAuthInfoStore } from '@/stores/authInfoStore'
 import { collapsedProvidersAtom } from '@/stores/atoms/uiAtoms'
 import { useSettingsStore } from '@/stores/settingsStore'
 import { useUIStore } from '@/stores/uiStore'
@@ -80,7 +82,10 @@ export const ModelSelectorV2 = forwardRef<HTMLDivElement, ModelSelectorV2Props>(
     const isMobile = useIsSmallScreen()
     const { providers, favoritedModels, favoriteModel, unfavoriteModel, isFavoritedModel } = useProviders()
     const { chatboxAIModelList, chatboxAIModels } = useChatboxAIModels()
-    const proTrial = useChatboxAIProTrial(chatboxAIModelList?.license)
+    const isLoggedIn = useAuthInfoStore(selectIsSignedIn)
+    const licenseKey = useSettingsStore((state) => state.licenseKey)
+    const isChatboxAIAvailable = isLoggedIn || Boolean(licenseKey)
+    const proTrial = useChatboxAIProTrial(isChatboxAIAvailable ? chatboxAIModelList?.license : undefined)
     const favoritedModelsSetting = useSettingsStore((state) => state.favoritedModels)
     const chatboxAIExcludedModels = useSettingsStore(
       (state) => state.providers?.[ModelProviderEnum.ChatboxAI]?.excludedModels || EMPTY_MODEL_IDS
@@ -139,18 +144,20 @@ export const ModelSelectorV2 = forwardRef<HTMLDivElement, ModelSelectorV2Props>(
 
     const chatboxProvider = useMemo(
       () =>
-        chatboxAIModelList
-          ? {
-              id: chatboxAIModelList.provider.id,
-              name: chatboxAIModelList.provider.name,
-            }
-          : providers.find((provider) => provider.id === ModelProviderEnum.ChatboxAI),
-      [chatboxAIModelList, providers]
+        !isChatboxAIAvailable
+          ? undefined
+          : chatboxAIModelList
+            ? {
+                id: chatboxAIModelList.provider.id,
+                name: chatboxAIModelList.provider.name,
+              }
+            : providers.find((provider) => provider.id === ModelProviderEnum.ChatboxAI),
+      [chatboxAIModelList, providers, isChatboxAIAvailable]
     )
 
     const genericProviders = useMemo(() => {
       const manifestBackedChatboxProviders =
-        !chatboxAIModelList && chatboxAIModels.length > 0
+        isChatboxAIAvailable && !chatboxAIModelList && chatboxAIModels.length > 0
           ? [
               {
                 id: ModelProviderEnum.ChatboxAI,
@@ -177,7 +184,7 @@ export const ModelSelectorV2 = forwardRef<HTMLDivElement, ModelSelectorV2Props>(
           ),
         }))
         .filter((provider) => provider.models?.length)
-    }, [chatboxAIModelList, chatboxAIModels, providers, modelFilter, search])
+    }, [chatboxAIModelList, chatboxAIModels, isChatboxAIAvailable, providers, modelFilter, search])
 
     const chatboxFilter = useCallback(
       (model: ChatboxAIModel) =>
@@ -186,18 +193,19 @@ export const ModelSelectorV2 = forwardRef<HTMLDivElement, ModelSelectorV2Props>(
       [chatboxAIExcludedModels, modelFilter]
     )
 
-    const chatboxGroups = chatboxAIModelList
-      ? buildChatboxAIGroupViews({
-          catalog: chatboxAIModelList,
-          search,
-          expandedAdvanced: advancedExpanded,
-          collapsedGroupIds,
-          modelFilter: (modelId) => {
-            const model = chatboxAIModelList.models[modelId]
-            return model ? chatboxFilter(model) : false
-          },
-        })
-      : []
+    const chatboxGroups =
+      isChatboxAIAvailable && chatboxAIModelList
+        ? buildChatboxAIGroupViews({
+            catalog: chatboxAIModelList,
+            search,
+            expandedAdvanced: advancedExpanded,
+            collapsedGroupIds,
+            modelFilter: (modelId) => {
+              const model = chatboxAIModelList.models[modelId]
+              return model ? chatboxFilter(model) : false
+            },
+          })
+        : []
 
     const clearDesktopDetailCloseTimer = () => {
       if (desktopDetailCloseTimerRef.current) {
@@ -526,7 +534,7 @@ export const ModelSelectorV2 = forwardRef<HTMLDivElement, ModelSelectorV2Props>(
                 />
               )}
               <GenericProviderRows
-                hasChatboxCatalog={!!chatboxAIModelList}
+                hasChatboxCatalog={isChatboxAIAvailable && !!chatboxAIModelList}
                 favoriteOnly
                 favoritedModels={favoritedModels}
                 genericProviders={genericProviders}
@@ -580,7 +588,7 @@ export const ModelSelectorV2 = forwardRef<HTMLDivElement, ModelSelectorV2Props>(
                 />
               )}
               <GenericProviderRows
-                hasChatboxCatalog={!!chatboxAIModelList}
+                hasChatboxCatalog={isChatboxAIAvailable && !!chatboxAIModelList}
                 favoriteOnly={false}
                 favoritedModels={favoritedModels}
                 genericProviders={genericProviders}

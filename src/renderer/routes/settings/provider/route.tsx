@@ -45,10 +45,10 @@ export function RouteComponent() {
         isProviderAvailableOnPlatform(p.id, platform.type) &&
         !(isExceeded && p.name.toLocaleLowerCase().match(/openai|claude|gemini/i))
     )
-    // Put ChatboxAI first
+    // Keep ChatboxAI last
     const chatboxAI = systemProviders.find((p) => p.id === 'chatbox-ai')
     const others = systemProviders.filter((p) => p.id !== 'chatbox-ai')
-    return [...(chatboxAI ? [chatboxAI] : []), ...others, ...(customProviders || [])].map((p) => ({
+    return [...others, ...(customProviders || []), ...(chatboxAI ? [chatboxAI] : [])].map((p) => ({
       ...p,
       ...(providersMap?.[p.id] || {}),
     }))

@@ -48,13 +48,17 @@ export default class CustomOpenAI extends AbstractAISDKModel {
       : undefined
     const thinking = deepseekOptions?.thinking
     const effort = normalizeDeepSeekReasoningEffort(this.options.model.modelId, deepseekOptions?.reasoningEffort)
+    const rawOpenAIReasoningEffort =
+      options.providerOptions?.openai?.reasoningEffort ?? options.providerOptions?.openaiCompatible?.reasoningEffort
     const openAICompatibleOptions =
       thinking || effort
         ? {
             ...(thinking ? { thinking } : {}),
             ...(thinking?.type !== 'disabled' && effort ? { reasoningEffort: effort } : {}),
           }
-        : pickOpenAICompatibleReasoningOptions(this.options.model.modelId, options.providerOptions)
+        : rawOpenAIReasoningEffort === 'max'
+          ? { reasoningEffort: 'max' }
+          : pickOpenAICompatibleReasoningOptions(this.options.model.modelId, options.providerOptions)
     return {
       temperature: this.options.temperature,
       topP: this.options.topP,

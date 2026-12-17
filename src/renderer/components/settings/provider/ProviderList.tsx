@@ -34,7 +34,7 @@ export function ProviderList({ providers, onAddProvider }: ProviderListProps) {
 
   const activatedProviderIds = useMemo(() => new Set(availableProviders.map((p) => p.id)), [availableProviders])
 
-  // Sort providers: ChatboxAI first, then activated/custom providers, then featured presets
+  // Sort providers: activated/custom providers, then featured presets, then ChatboxAI last
   const sortedProviders = useMemo(
     () => getVisibleSettingsProviders(providers, activatedProviderIds),
     [providers, activatedProviderIds]

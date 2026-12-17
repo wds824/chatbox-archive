@@ -6,7 +6,7 @@ type ProviderSettings = Pick<Settings, 'licenseKey' | 'providers'>
 const model = { modelId: 'test-model' }
 
 describe('provider settings presentation', () => {
-  it('keeps Chatbox first, configured/custom next, and unconfigured popular providers last', () => {
+  it('puts configured/custom providers first and Chatbox last', () => {
     const providers = [
       { id: 'openai' },
       { id: 'azure' },
@@ -16,11 +16,11 @@ describe('provider settings presentation', () => {
       { id: 'custom-empty', isCustom: true },
     ]
     expect(getVisibleSettingsProviders(providers, new Set(['azure'])).map((provider) => provider.id)).toEqual([
-      'chatbox-ai',
       'azure',
       'custom-empty',
       'openai',
       'deepseek',
+      'chatbox-ai',
     ])
   })
 

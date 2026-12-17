@@ -426,6 +426,11 @@ function isCustomProviderId(provider: ModelProvider | undefined): boolean {
   return !!provider && !BUILTIN_PROVIDER_IDS.has(provider)
 }
 
+function isUserCustomProvider(provider: ModelProvider | undefined): boolean {
+  // GitHub Copilot is a built-in provider whose id is not in ModelProviderEnum.
+  return provider === ModelProviderEnum.Custom || (isCustomProviderId(provider) && provider !== 'github-copilot')
+}
+
 function isOpenCodeGatewayProvider(provider: ModelProvider | undefined): boolean {
   return provider === ModelProviderEnum.OpenCodeGo || provider === ModelProviderEnum.OpenCodeZen
 }
@@ -447,7 +452,10 @@ function isOpenAICompatibleApiStyle(provider: ModelProvider | undefined, model: 
   // endpoints; treat a missing/`openai` API style as OpenAI-compatible so model-id
   // based detection (e.g. DeepSeek) works the same way for all three.
   return (
-    (provider === ModelProviderEnum.ChatboxAI || isOpenCodeGatewayProvider(provider) || isCustomProviderId(provider)) &&
+    (provider === ModelProviderEnum.ChatboxAI ||
+      provider === ModelProviderEnum.Custom ||
+      isOpenCodeGatewayProvider(provider) ||
+      isCustomProviderId(provider)) &&
     (!model.apiStyle || model.apiStyle === 'openai')
   )
 }
@@ -869,7 +877,8 @@ function deriveReasoningControlLevel(
       model.modelId,
       providerOptions?.deepseek?.thinking?.type ??
         getLegacyOpenAICompatibleThinkingType(providerOptions?.openaiCompatible?.reasoning),
-      providerOptions?.deepseek?.reasoningEffort
+      providerOptions?.deepseek?.reasoningEffort,
+      isUserCustomProvider(provider)
     )
   }
   if (effectiveProvider === ModelProviderEnum.Claude) {
@@ -884,9 +893,12 @@ function deriveReasoningControlLevel(
   }
   if (isOpenAIStyleEffectiveProvider(effectiveProvider)) {
     const effort = providerOptions?.openai?.reasoningEffort
-    if (effort && !isOpenAIReasoningEffortSupported(model?.modelId || '', effort)) return 'default'
+    const allowCustomMax = isUserCustomProvider(provider)
+    if (effort && !(allowCustomMax && effort === 'max') && !isOpenAIReasoningEffortSupported(model?.modelId || '', effort)) {
+      return 'default'
+    }
     if (effort === 'minimal' && getGoogleOpenAIReasoningEfforts(model?.modelId || '').length > 0) return 'low'
-    return normalizeEffortToLevel(effort)
+    return normalizeEffortToLevel(effort, allowCustomMax)
   }
   if (effectiveProvider === ModelProviderEnum.XAI) {
     const effort = providerOptions?.openai?.reasoningEffort
@@ -961,12 +973,30 @@ export function getReasoningControlOptions(
     return [{ level: 'default', label: 'default' }, ...offOption, { level: 'high', label: 'on' }]
   }
 
+  if (isUserCustomProvider(provider) && capabilities.kind === 'deepseek-effort') {
+    return [
+      { level: 'default', label: 'default' },
+      ...offOption,
+      { level: 'low', label: 'low' },
+      { level: 'medium', label: 'medium' },
+      { level: 'high', label: 'high' },
+      { level: 'max', label: 'max' },
+    ]
+  }
+
   const profile =
     capabilities.kind === 'anthropic-adaptive-effort' || capabilities.kind === 'anthropic-effort'
       ? getClaudeEffortProfile(model?.modelId || '')
       : undefined
   const levels = profile?.levels ?? STANDARD_EFFORT_LEVELS
-  return [{ level: 'default', label: 'default' }, ...offOption, ...levels.map((level) => ({ level, label: level }))]
+  const includeCustomMax =
+    capabilities.kind === 'openai-effort' && isUserCustomProvider(provider) && !levels.includes('max')
+  return [
+    { level: 'default', label: 'default' },
+    ...offOption,
+    ...levels.map((level) => ({ level, label: level })),
+    ...(includeCustomMax ? ([{ level: 'max', label: 'max' }] as const) : []),
+  ]
 }
 
 export function getReasoningProviderOptions(
@@ -978,6 +1008,25 @@ export function getReasoningProviderOptions(
   const capabilities = getReasoningControlCapabilities(provider, model)
   if (!capabilities.supported) return previous
   if (level === 'xhigh' || level === 'max') {
+    if (level === 'max' && isUserCustomProvider(provider)) {
+      if (capabilities.kind === 'deepseek-effort') {
+        return { ...(previous || {}), deepseek: { thinking: { type: 'enabled' }, reasoningEffort: 'max' } }
+      }
+      if (capabilities.kind === 'openai-effort') {
+        const next: ProviderOptions = { ...(previous || {}) }
+        next.openai = {
+          reasoningEffort: 'max',
+          ...(getEffectiveProvider(provider, model) === ModelProviderEnum.OpenAIResponses
+            ? {
+                reasoningSummary: 'auto' as const,
+                include: ['reasoning.encrypted_content'],
+                forceReasoning: true,
+              }
+            : {}),
+        }
+        return compactProviderOptions(next)
+      }
+    }
     if (
       capabilities.kind !== 'anthropic-adaptive-effort' ||
       !getClaudeEffortProfile(model?.modelId || '')?.levels.includes(level)
@@ -1135,12 +1184,13 @@ function isChatboxAIDeepSeekWithOfficialApiStyle(
 function deriveDeepSeekLevel(
   modelId: string,
   thinkingType: 'enabled' | 'disabled' | undefined,
-  effort: string | undefined
+  effort: string | undefined,
+  allowCustomMaxLevel = false
 ): ReasoningControlLevel {
   if (thinkingType === 'disabled') return 'off'
   if (!isDeepSeekReasoningEffortModel(modelId)) return thinkingType === 'enabled' ? 'high' : 'default'
   if (thinkingType !== 'enabled' && !effort) return 'default'
-  return normalizeDeepSeekEffortToLevel(effort)
+  return normalizeDeepSeekEffortToLevel(effort, allowCustomMaxLevel)
 }
 
 function deriveDeepSeekResponsesLevel(modelId: string, effort: string | undefined): ReasoningControlLevel {
@@ -1149,10 +1199,13 @@ function deriveDeepSeekResponsesLevel(modelId: string, effort: string | undefine
   return normalizeDeepSeekEffortToLevel(effort)
 }
 
-function normalizeDeepSeekEffortToLevel(effort: string | undefined): ReasoningControlLevel {
+function normalizeDeepSeekEffortToLevel(
+  effort: string | undefined,
+  allowCustomMaxLevel = false
+): ReasoningControlLevel {
   if (effort === 'low') return 'low'
   if (effort === 'high') return 'medium'
-  if (effort === 'max' || effort === 'xhigh') return 'high'
+  if (effort === 'max' || effort === 'xhigh') return allowCustomMaxLevel ? 'max' : 'high'
   return 'default'
 }
 
@@ -1197,10 +1250,11 @@ export function getOpenAIReasoningEffort(
   return level
 }
 
-function normalizeEffortToLevel(effort: string | undefined): ReasoningControlLevel {
+function normalizeEffortToLevel(effort: string | undefined, allowMax = false): ReasoningControlLevel {
   if (!effort) return 'default'
   if (effort === 'none' || effort === 'minimal') return 'off'
   if (effort === 'low' || effort === 'medium' || effort === 'high') return effort
+  if (allowMax && effort === 'max') return 'max'
   return 'high'
 }
 

@@ -72,6 +72,19 @@ describe('custom OpenAI DeepSeek reasoning requests', () => {
     expect(requests[0]).not.toHaveProperty('thinking')
     expect(requests[0]).not.toHaveProperty('reasoning_effort')
   })
+  it('forwards an explicit max effort for custom OpenAI-compatible models', async () => {
+    const deepseek = recordingModel('deepseek/deepseek-flash')
+    await deepseek.instance.send({
+      providerOptions: getReasoningProviderOptions('custom-test', deepseek.model, 'max'),
+    })
+    expect(deepseek.requests[0]).toMatchObject({ thinking: { type: 'enabled' }, reasoning_effort: 'max' })
+
+    const gpt = recordingModel('gpt-5.1')
+    await gpt.instance.send({
+      providerOptions: getReasoningProviderOptions('custom-test', gpt.model, 'max'),
+    })
+    expect(gpt.requests[0].reasoning_effort).toBe('max')
+  })
   it('does not send DeepSeek controls to GPT', async () => {
     const { instance, requests } = recordingModel('gpt-5.1')
     await instance.send({

@@ -63,6 +63,7 @@ describe('reasoning-control', () => {
       'low',
       'medium',
       'high',
+      ...(provider === 'my-openai-proxy' ? (['max'] as const) : []),
     ])
     for (const level of ['low', 'medium', 'high'] as const) {
       const options = getReasoningProviderOptions(provider, astra, level)
@@ -669,9 +670,42 @@ describe('reasoning-control', () => {
       supported: true,
       kind: 'deepseek-effort',
     })
+    expect(getReasoningControlOptions('custom-deepseek', flash).map((option) => option.level)).toEqual([
+      'default',
+      'off',
+      'low',
+      'medium',
+      'high',
+      'max',
+    ])
     expect(getReasoningProviderOptions('custom-deepseek', flash, 'high')).toEqual({
       deepseek: { thinking: { type: 'enabled' }, reasoningEffort: 'max' },
     })
+    expect(getReasoningProviderOptions('custom-deepseek', flash, 'max')).toEqual({
+      deepseek: { thinking: { type: 'enabled' }, reasoningEffort: 'max' },
+    })
+    expect(
+      getReasoningControlLevel('custom-deepseek', flash, {
+        deepseek: { thinking: { type: 'enabled' }, reasoningEffort: 'max' },
+      })
+    ).toBe('max')
+  })
+
+  it('exposes an explicit max level for custom OpenAI-compatible GPT models only', () => {
+    const gpt = model('openai/gpt-6-astra', 'openai')
+    expect(getReasoningControlOptions('my-openai-proxy', gpt).map((option) => option.level)).toEqual([
+      'default',
+      'low',
+      'medium',
+      'high',
+      'max',
+    ])
+    const options = getReasoningProviderOptions('my-openai-proxy', gpt, 'max')
+    expect(options?.openai?.reasoningEffort).toBe('max')
+    expect(getReasoningControlLevel('my-openai-proxy', gpt, options)).toBe('max')
+
+    expect(getReasoningControlOptions(ModelProviderEnum.OpenAI, gpt).map((option) => option.level)).not.toContain('max')
+    expect(getReasoningProviderOptions(ModelProviderEnum.OpenAI, gpt, 'max')).toBeUndefined()
   })
 
   it.each([

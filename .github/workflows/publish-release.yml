@@ -44,11 +44,16 @@ jobs:
           body: |
             基于 chatboxai/chatbox 最新 main (1120dbe6) 合并 PR #4047，为 Claude 增加 xhigh（极高）/ max（最大）思考档位，五档思考强度支持 Fable 5.2 / Opus 5.5 / Sonnet 5.5 / Opus 4.7+ / Sonnet 5+ 等模型。
 
-            构建提交：cd6996b3
+            本次更新：
+            - 自定义添加的供应商在所有支持的思考模型上增加 max（最大）档位
+            - 未登录（且未激活 license）时不在模型列表展示内置 Chatbox AI 模型
+            - 设置页的 Chatbox AI 菜单移动到最后一个位置
+
+            构建提交：${{ inputs.commit_sha }}
             构建工作流运行：https://github.com/wds824/chatbox/actions/runs/${{ inputs.run_id }}
 
             安装包：
-            - macOS (arm64): dmg / zip（已修复未签名构建的 ad-hoc 签名加载问题，可正常运行）
+            - macOS (arm64): dmg / zip
             - Windows (x64): Setup exe
             - Linux (x64): AppImage / deb
 

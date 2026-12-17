@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ChatboxAIModelList } from '@/packages/remote'
 import { ModelSelectorV2 } from './index'
 
-const state = vi.hoisted(() => ({ mobile: true, catalog: null as ChatboxAIModelList | null }))
+const state = vi.hoisted(() => ({ mobile: true, signedIn: true, catalog: null as ChatboxAIModelList | null }))
 const settings = {
   licenseKey: 'trial-fixture',
   favoritedModels: [],
@@ -38,8 +38,12 @@ vi.mock('@/stores/uiStore', () => ({
   useUIStore: <T,>(select: (value: typeof ui) => T) => select(ui),
 }))
 vi.mock('@/stores/authInfoStore', () => ({
-  useAuthInfoStore: <T,>(select: (value: { accessToken: string; refreshToken: string }) => T) =>
-    select({ accessToken: 'fixture', refreshToken: 'fixture' }),
+  useAuthInfoStore: <T,>(select: (value: { accessToken: string | null; refreshToken: string | null }) => T) =>
+    select(
+      state.signedIn
+        ? { accessToken: 'fixture', refreshToken: 'fixture' }
+        : { accessToken: null, refreshToken: null }
+    ),
 }))
 vi.mock('@/stores/atoms/uiAtoms', () => ({ collapsedProvidersAtom: atom({}) }))
 vi.mock('@/analytics/model-selection', () => ({
@@ -67,6 +71,8 @@ const expiresAt = '2026-11-20T07:00:00Z'
 
 beforeEach(() => {
   vi.setSystemTime(Date.parse(startsAt) - 1000)
+  state.signedIn = true
+  settings.licenseKey = 'trial-fixture'
   state.catalog = {
     provider: { id: 'chatbox-ai', name: 'Chatbox AI' },
     license: { plan: 'lite', proTrial: { canClaim: false, startsAt, expiresAt } },
@@ -131,6 +137,21 @@ describe('Pro trial model selector', () => {
     expect(screen.getByRole('button', { name: 'advanced-two' }).getAttribute('data-locked')).toBe('false')
     fireEvent.click(screen.getByRole('button', { name: 'advanced-two' }))
     expect(onSelect).toHaveBeenCalledWith('chatbox-ai', 'advanced-two')
+  })
+  it('hides the built-in Chatbox AI catalog when signed out without a license', () => {
+    state.mobile = true
+    state.signedIn = false
+    settings.licenseKey = ''
+    render(
+      <MantineProvider>
+        <ModelSelectorV2>
+          <button>Choose model</button>
+        </ModelSelectorV2>
+      </MantineProvider>
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Choose model' }))
+    expect(screen.queryByRole('button', { name: 'advanced-one' })).toBeNull()
+    expect(screen.getByText('No eligible models available')).not.toBeNull()
   })
   it.each([true, false])('restores the upgrade entry when opening after trial expiry, mobile=%s', (mobile) => {
     state.mobile = mobile

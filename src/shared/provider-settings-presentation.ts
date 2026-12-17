@@ -56,5 +56,5 @@ export function getVisibleSettingsProviders<T extends SettingsProvider>(
     else if (activatedProviderIds.has(provider.id) || provider.isCustom) activated.push(provider)
     else if (FEATURED_PROVIDER_IDS.includes(provider.id)) featured.push(provider)
   }
-  return [...chatboxAI, ...activated, ...featured]
+  return [...activated, ...featured, ...chatboxAI]
 }

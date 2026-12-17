@@ -41,6 +41,11 @@ export default class CustomOpenAIResponses extends AbstractAISDKModel {
   }
 
   protected getCallSettings(options: CallChatCompletionOptions) {
+    const rawOpenAI = options.providerOptions?.openai
+    const openaiOptions =
+      rawOpenAI?.reasoningEffort === 'max'
+        ? rawOpenAI
+        : normalizeOpenAIReasoningOptions(this.options.model.modelId, rawOpenAI)
     return {
       temperature: this.options.temperature,
       topP: this.options.topP,
@@ -52,7 +57,7 @@ export default class CustomOpenAIResponses extends AbstractAISDKModel {
       // history and avoids tool-call / item id mismatches (see issue #3728).
       providerOptions: {
         openai: {
-          ...normalizeOpenAIReasoningOptions(this.options.model.modelId, options.providerOptions?.openai),
+          ...openaiOptions,
           store: false,
         },
       },
