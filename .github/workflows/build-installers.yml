@@ -1,0 +1,86 @@
+name: Build Installers
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - chatbox/reasoning-max
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build (${{ matrix.platform }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            platform: mac
+          - os: windows-latest
+            platform: win
+          - os: ubuntu-latest
+            platform: linux
+    env:
+      NODE_OPTIONS: --max-old-space-size=8192
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      UPDATE_CHANNEL: alpha
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+
+      - name: Enable corepack and pnpm
+        run: |
+          corepack enable
+          corepack prepare pnpm@10.33.0 --activate
+          pnpm --version
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Clean build outputs
+        run: pnpm exec tsx ./.erb/scripts/clean.js
+
+      - name: Build app
+        run: pnpm build
+
+      - name: Package (macOS, host arch)
+        if: matrix.platform == 'mac'
+        run: |
+          ARCH="$(uname -m)"
+          if [ "$ARCH" = "arm64" ]; then
+            ARCH_FLAG="--arm64"
+          else
+            ARCH_FLAG="--x64"
+          fi
+          echo "Packaging macOS $ARCH"
+          pnpm exec electron-builder build --publish never --mac "$ARCH_FLAG"
+
+      - name: Package (Windows x64)
+        if: matrix.platform == 'win'
+        run: pnpm exec electron-builder build --publish never --win --x64
+
+      - name: Package (Linux x64)
+        if: matrix.platform == 'linux'
+        run: pnpm exec electron-builder build --publish never --linux --x64
+
+      - name: Upload installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: chatbox-${{ matrix.platform }}-installers
+          path: |
+            release/build/*.dmg
+            release/build/*.zip
+            release/build/*.exe
+            release/build/*.AppImage
+            release/build/*.deb
+            release/build/*.blockmap
+          if-no-files-found: error
+          retention-days: 14

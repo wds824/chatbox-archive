@@ -88,10 +88,7 @@ win:
         - arm64
   verifyUpdateCodeSignature: false
   artifactName: ${productName}-${version}-Setup.${ext}
-  signtoolOptions:
-    sign: ./custom_win_sign.js
-    signingHashAlgorithms:
-      - sha256
+  # Unsigned fork/CI builds: custom_win_sign.js is not part of this repository.
 
 nsis:
   oneClick: false
