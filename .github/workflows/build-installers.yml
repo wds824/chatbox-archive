@@ -45,6 +45,19 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Configure cross-arch app dependencies
+        if: matrix.platform == 'mac'
+        run: |
+          cat >> release/app/pnpm-workspace.yaml <<'EOF'
+
+          supportedArchitectures:
+            os:
+              - current
+            cpu:
+              - arm64
+              - x64
+          EOF
+
       - name: Clean build outputs
         run: pnpm exec tsx ./.erb/scripts/clean.js
 

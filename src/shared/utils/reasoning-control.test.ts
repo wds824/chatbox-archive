@@ -691,6 +691,27 @@ describe('reasoning-control', () => {
     ).toBe('max')
   })
 
+  it('lets the per-model enableMax switch disable or enable max effort', () => {
+    const flash = model('deepseek-flash', 'openai')
+    const gpt = model('openai/gpt-6-astra', 'openai')
+    expect(
+      getReasoningControlOptions('custom-deepseek', { ...flash, enableMax: false }).map((option) => option.level)
+    ).not.toContain('max')
+    expect(getReasoningProviderOptions('custom-deepseek', { ...flash, enableMax: false }, 'max')).toBeUndefined()
+    expect(
+      getReasoningControlOptions('my-openai-proxy', { ...gpt, enableMax: false }).map((option) => option.level)
+    ).not.toContain('max')
+    expect(getReasoningProviderOptions('my-openai-proxy', { ...gpt, enableMax: false }, 'max')).toBeUndefined()
+
+    const builtInGpt = { ...gpt, enableMax: true }
+    expect(getReasoningControlOptions(ModelProviderEnum.OpenAI, builtInGpt).map((option) => option.level)).toContain(
+      'max'
+    )
+    const options = getReasoningProviderOptions(ModelProviderEnum.OpenAI, builtInGpt, 'max')
+    expect(options?.openai?.reasoningEffort).toBe('max')
+    expect(getReasoningControlLevel(ModelProviderEnum.OpenAI, builtInGpt, options)).toBe('max')
+  })
+
   it('exposes an explicit max level for custom OpenAI-compatible GPT models only', () => {
     const gpt = model('openai/gpt-6-astra', 'openai')
     expect(getReasoningControlOptions('my-openai-proxy', gpt).map((option) => option.level)).toEqual([

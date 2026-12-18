@@ -3,7 +3,7 @@ import type { SentryScope } from '../../../utils/sentry_adapter'
 import { describe, expect, it, vi } from 'vitest'
 import CustomOpenAI from './custom-openai'
 import CustomOpenAIResponses from './custom-openai-responses'
-import { getSeedreamImageEndpoint, paintSeedreamImage } from './seedream-image'
+import { getSeedreamImageEndpoint, paintSeedreamImage, shouldUseSeedreamImageApi } from './seedream-image'
 
 function createDependencies(): ModelDependencies {
   return {
@@ -170,6 +170,42 @@ describe('Seedream image API', () => {
       { prompt: 'cat', num: 1 }
     )
     expect(results).toEqual(['data:image/png;base64,AQID'])
+  })
+
+  it('honors the per-model Seedream switch', async () => {
+    expect(
+      shouldUseSeedreamImageApi(
+        { modelId: 'seedream-image-v5.5', useSeedreamApi: false },
+        'https://tokenhub.tencentmaas.com/v1',
+        '/v1/wand/si-image/generation'
+      )
+    ).toBe(false)
+    expect(
+      shouldUseSeedreamImageApi(
+        { modelId: 'ep-o7hedgp8', useSeedreamApi: true },
+        'https://example.test/v1',
+        '/chat/completions'
+      )
+    ).toBe(true)
+
+    const dependencies = createDependencies()
+    vi.mocked(dependencies.request.apiRequest).mockResolvedValue(
+      new Response(JSON.stringify({ data: [{ b64_json: 'AQID', output_format: 'png' }] }), { status: 200 })
+    )
+    const instance = new CustomOpenAI(
+      {
+        apiKey: 'key',
+        apiHost: 'https://example.test/v1',
+        apiPath: '/chat/completions',
+        model: { modelId: 'any-image-id', type: 'image', apiStyle: 'openai', useSeedreamApi: true },
+        useProxy: false,
+      },
+      dependencies
+    )
+    await expect(instance.paint({ prompt: 'cat', num: 1 })).resolves.toEqual(['data:image/png;base64,AQID'])
+    expect(dependencies.request.apiRequest).toHaveBeenCalledWith(
+      expect.objectContaining({ url: 'https://example.test/v1/wand/si-image/generation' })
+    )
   })
 
   it('sends Seedream requests through custom OpenAI and Responses providers', async () => {

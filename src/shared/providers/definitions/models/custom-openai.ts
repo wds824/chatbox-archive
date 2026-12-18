@@ -10,13 +10,12 @@ import type { ProviderModelInfo } from '../../../types'
 import type { ModelDependencies } from '../../../types/adapters'
 import { normalizeOpenAIApiHostAndPath } from '../../../utils/llm_utils'
 import { pickOpenAICompatibleReasoningOptions } from '../../../utils/reasoning-control'
-import { isSeedreamImageModel } from '../image-models'
 import {
   compatibleImageApiHeaders,
   createOpenAICompatibleImageModel,
   getOpenAIImageGenerationOptions,
 } from './openai-compatible-image'
-import { isSeedreamImageEndpoint, paintSeedreamImage } from './seedream-image'
+import { paintSeedreamImage, shouldUseSeedreamImageApi } from './seedream-image'
 
 interface Options {
   apiKey: string
@@ -134,10 +133,7 @@ export default class CustomOpenAI extends AbstractAISDKModel {
     signal?: AbortSignal,
     callback?: (picBase64: string) => void | Promise<void>
   ): Promise<string[]> {
-    if (
-      isSeedreamImageModel(this.options.model.modelId) ||
-      isSeedreamImageEndpoint(this.options.apiHost, this.options.apiPath)
-    ) {
+    if (shouldUseSeedreamImageApi(this.options.model, this.options.apiHost, this.options.apiPath)) {
       return paintSeedreamImage(
         {
           apiKey: this.options.apiKey,

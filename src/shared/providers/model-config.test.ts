@@ -256,6 +256,19 @@ describe('applyModelEdit', () => {
       applyModelEdit(undefined, NEW_MODEL_EDIT_VALUES, { modelId: 'new', type: 'chat', capabilities: ['vision'] })
     ).toEqual({ modelId: 'new', overrides: { capabilities: ['vision'] } })
   })
+
+  it('saves per-model max and Seedream switches only when changed', () => {
+    expect(
+      applyModelEdit(saved, shown, { ...shown, enableMax: true, useSeedreamApi: false })
+    ).toEqual({ ...saved, enableMax: true, useSeedreamApi: false })
+    expect(
+      applyModelEdit({ ...saved, enableMax: true, useSeedreamApi: false }, { ...shown, enableMax: true, useSeedreamApi: false }, {
+        ...shown,
+        enableMax: undefined,
+        useSeedreamApi: undefined,
+      })
+    ).toEqual(saved)
+  })
 })
 
 describe('withConfirmedCapabilities', () => {

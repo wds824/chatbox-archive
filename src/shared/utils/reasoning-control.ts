@@ -431,6 +431,13 @@ function isUserCustomProvider(provider: ModelProvider | undefined): boolean {
   return provider === ModelProviderEnum.Custom || (isCustomProviderId(provider) && provider !== 'github-copilot')
 }
 
+/** Explicit per-model max switch; defaults to enabled for user-created providers. */
+function allowsMaxEffort(provider: ModelProvider | undefined, model: ProviderModelInfo | null | undefined): boolean {
+  if (model?.enableMax === false) return false
+  if (model?.enableMax === true) return true
+  return isUserCustomProvider(provider)
+}
+
 function isOpenCodeGatewayProvider(provider: ModelProvider | undefined): boolean {
   return provider === ModelProviderEnum.OpenCodeGo || provider === ModelProviderEnum.OpenCodeZen
 }
@@ -878,7 +885,7 @@ function deriveReasoningControlLevel(
       providerOptions?.deepseek?.thinking?.type ??
         getLegacyOpenAICompatibleThinkingType(providerOptions?.openaiCompatible?.reasoning),
       providerOptions?.deepseek?.reasoningEffort,
-      isUserCustomProvider(provider)
+      allowsMaxEffort(provider, model)
     )
   }
   if (effectiveProvider === ModelProviderEnum.Claude) {
@@ -893,7 +900,7 @@ function deriveReasoningControlLevel(
   }
   if (isOpenAIStyleEffectiveProvider(effectiveProvider)) {
     const effort = providerOptions?.openai?.reasoningEffort
-    const allowCustomMax = isUserCustomProvider(provider)
+    const allowCustomMax = allowsMaxEffort(provider, model)
     if (effort && !(allowCustomMax && effort === 'max') && !isOpenAIReasoningEffortSupported(model?.modelId || '', effort)) {
       return 'default'
     }
@@ -925,7 +932,8 @@ function deriveReasoningControlLevel(
     return deriveDeepSeekLevel(
       model?.modelId || '',
       providerOptions?.deepseek?.thinking?.type,
-      providerOptions?.deepseek?.reasoningEffort
+      providerOptions?.deepseek?.reasoningEffort,
+      allowsMaxEffort(provider, model)
     )
   }
   if (effectiveProvider === ModelProviderEnum.Qwen || effectiveProvider === ModelProviderEnum.QwenPortal) {
@@ -973,14 +981,14 @@ export function getReasoningControlOptions(
     return [{ level: 'default', label: 'default' }, ...offOption, { level: 'high', label: 'on' }]
   }
 
-  if (isUserCustomProvider(provider) && capabilities.kind === 'deepseek-effort') {
+  if (capabilities.kind === 'deepseek-effort') {
     return [
       { level: 'default', label: 'default' },
       ...offOption,
       { level: 'low', label: 'low' },
       { level: 'medium', label: 'medium' },
       { level: 'high', label: 'high' },
-      { level: 'max', label: 'max' },
+      ...(allowsMaxEffort(provider, model) ? ([{ level: 'max', label: 'max' }] as const) : []),
     ]
   }
 
@@ -989,13 +997,13 @@ export function getReasoningControlOptions(
       ? getClaudeEffortProfile(model?.modelId || '')
       : undefined
   const levels = profile?.levels ?? STANDARD_EFFORT_LEVELS
-  const includeCustomMax =
-    capabilities.kind === 'openai-effort' && isUserCustomProvider(provider) && !levels.includes('max')
+  const includeMax =
+    capabilities.kind === 'openai-effort' && allowsMaxEffort(provider, model) && !levels.includes('max')
   return [
     { level: 'default', label: 'default' },
     ...offOption,
     ...levels.map((level) => ({ level, label: level })),
-    ...(includeCustomMax ? ([{ level: 'max', label: 'max' }] as const) : []),
+    ...(includeMax ? ([{ level: 'max', label: 'max' }] as const) : []),
   ]
 }
 
@@ -1008,7 +1016,7 @@ export function getReasoningProviderOptions(
   const capabilities = getReasoningControlCapabilities(provider, model)
   if (!capabilities.supported) return previous
   if (level === 'xhigh' || level === 'max') {
-    if (level === 'max' && isUserCustomProvider(provider)) {
+    if (level === 'max' && allowsMaxEffort(provider, model)) {
       if (capabilities.kind === 'deepseek-effort') {
         return { ...(previous || {}), deepseek: { thinking: { type: 'enabled' }, reasoningEffort: 'max' } }
       }

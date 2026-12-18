@@ -1,6 +1,7 @@
 import { ApiError } from '../../../models/errors'
 import {
   getSeedreamImageSizeForRatio,
+  isSeedreamImageModel,
   isSeedreamLiteImageModel,
 } from '../image-models'
 
@@ -33,6 +34,16 @@ type SeedreamImageResponse = {
 }
 
 const SEEDREAM_IMAGE_PATH = '/wand/si-image/generation'
+
+export function shouldUseSeedreamImageApi(
+  model: { modelId: string; useSeedreamApi?: boolean },
+  apiHost?: string,
+  apiPath?: string
+): boolean {
+  if (model.useSeedreamApi === false) return false
+  if (model.useSeedreamApi === true) return true
+  return isSeedreamImageModel(model.modelId) || isSeedreamImageEndpoint(apiHost, apiPath)
+}
 
 export function isSeedreamImageEndpoint(apiHost: string | undefined, apiPath?: string): boolean {
   return (

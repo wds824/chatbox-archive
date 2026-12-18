@@ -1,6 +1,7 @@
 import NiceModal, { useModal } from '@ebay/nice-modal-react'
 import { Button, Checkbox, Flex, Loader, NumberInput, Stack, Text, TextInput, UnstyledButton } from '@mantine/core'
 import { TestId } from '@shared/automation/testids'
+import { shouldUseSeedreamImageApi } from '@shared/providers/definitions/models/seedream-image'
 import type { ModelEditValues } from '@shared/providers/model-config'
 import type { ProviderModelInfo } from '@shared/types'
 import { useEffect, useState } from 'react'
@@ -18,12 +19,32 @@ const ModelEdit = NiceModal.create((props: { model?: ProviderModelInfo; provider
   const { t } = useTranslation()
 
   const isNew = !props.model
+  const isCustomProvider = Boolean(
+    props.providerId &&
+      (props.providerId === 'custom' ||
+        settingsStore.getState().customProviders?.some((provider) => provider.id === props.providerId))
+  )
+  const getDefaultSwitches = (model: ProviderModelInfo | undefined, modelType: ProviderModelInfo['type']) => {
+    const providerSettings = props.providerId ? settingsStore.getState().providers?.[props.providerId] : undefined
+    const inferredSeedream = shouldUseSeedreamImageApi(
+      { modelId: model?.modelId || '' },
+      providerSettings?.apiHost,
+      providerSettings?.apiPath
+    )
+    return {
+      enableMax: model?.enableMax ?? (isCustomProvider && modelType === 'chat'),
+      useSeedreamApi: model?.useSeedreamApi ?? (modelType === 'image' && inferredSeedream),
+    }
+  }
+  const initialSwitches = getDefaultSwitches(props.model, props.model?.type || 'chat')
   const [modelId, setModelId] = useState(props.model?.modelId || '')
   const [nickname, setNickname] = useState(props.model?.nickname || '')
   const [capabilities, setCapabilities] = useState(props.model?.capabilities || [])
   const [type, setType] = useState<ProviderModelInfo['type']>(props.model?.type || 'chat')
   const [contextWindow, setContextWindow] = useState<number | undefined>(props.model?.contextWindow)
   const [maxOutput, setMaxOutput] = useState<number | undefined>(props.model?.maxOutput)
+  const [enableMax, setEnableMax] = useState(initialSwitches.enableMax)
+  const [useSeedreamApi, setUseSeedreamApi] = useState(initialSwitches.useSeedreamApi)
   const [testState, setTestState] = useState<ModelTestState>({
     testing: false,
   })
@@ -37,12 +58,16 @@ const ModelEdit = NiceModal.create((props: { model?: ProviderModelInfo; provider
   ]
 
   useEffect(() => {
+    const nextType = props.model?.type || 'chat'
+    const switches = getDefaultSwitches(props.model, nextType)
     setModelId(props.model?.modelId || '')
     setNickname(props.model?.nickname || '')
     setCapabilities(props.model?.capabilities || [])
-    setType(props.model?.type || 'chat')
+    setType(nextType)
     setContextWindow(props.model?.contextWindow)
     setMaxOutput(props.model?.maxOutput)
+    setEnableMax(switches.enableMax)
+    setUseSeedreamApi(switches.useSeedreamApi)
     setTestState({ testing: false })
   }, [props])
 
@@ -85,6 +110,8 @@ const ModelEdit = NiceModal.create((props: { model?: ProviderModelInfo; provider
       capabilities,
       contextWindow,
       maxOutput,
+      enableMax: type === 'chat' && isCustomProvider ? enableMax : props.model?.enableMax,
+      useSeedreamApi: type === 'image' ? useSeedreamApi : props.model?.useSeedreamApi,
     }
     modal.resolve(edited)
     modal.hide()
@@ -194,6 +221,25 @@ const ModelEdit = NiceModal.create((props: { model?: ProviderModelInfo; provider
                 }}
               />
             </Flex>
+            {isCustomProvider && (
+              <Checkbox
+                label={t('Enable Max reasoning effort')}
+                checked={enableMax}
+                onChange={(e) => setEnableMax(e.currentTarget.checked)}
+              />
+            )}
+          </Stack>
+        )}
+
+        {/* Image generation options */}
+        {type === 'image' && (
+          <Stack gap="xs">
+            <Text fw="600">{t('Capabilities')}</Text>
+            <Checkbox
+              label={t('Use Seedream (TokenHub) API')}
+              checked={useSeedreamApi}
+              onChange={(e) => setUseSeedreamApi(e.currentTarget.checked)}
+            />
           </Stack>
         )}
 

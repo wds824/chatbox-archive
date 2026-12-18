@@ -88,6 +88,8 @@ export interface ModelEditValues {
   capabilities?: ProviderModelInfo['capabilities']
   contextWindow?: number
   maxOutput?: number
+  enableMax?: boolean
+  useSeedreamApi?: boolean
 }
 
 /** What both model editors show for a model that does not exist yet. */
@@ -125,9 +127,13 @@ export function applyModelEdit(
   if (!sameCapabilities(edited.capabilities, shown.capabilities)) overrides.capabilities = edited.capabilities ?? []
   if (edited.contextWindow !== shown.contextWindow) overrides.contextWindow = edited.contextWindow || undefined
   if (edited.maxOutput !== shown.maxOutput) overrides.maxOutput = edited.maxOutput || undefined
+  if (edited.enableMax !== shown.enableMax) base.enableMax = edited.enableMax
+  if (edited.useSeedreamApi !== shown.useSeedreamApi) base.useSeedreamApi = edited.useSeedreamApi
   const result = withOverrides(base, overrides)
   if (result.nickname === undefined) delete result.nickname
   if (result.type === undefined) delete result.type
+  if (result.enableMax === undefined) delete result.enableMax
+  if (result.useSeedreamApi === undefined) delete result.useSeedreamApi
   return result
 }
 

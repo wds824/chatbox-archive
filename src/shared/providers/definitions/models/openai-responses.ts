@@ -8,8 +8,7 @@ import type { ProviderModelInfo } from '../../../types'
 import type { ModelDependencies } from '../../../types/adapters'
 import { normalizeOpenAIResponsesHostAndPath } from '../../../utils/llm_utils'
 import { normalizeOpenAIReasoningOptions } from '../../../utils/reasoning-control'
-import { isSeedreamImageModel } from '../image-models'
-import { isSeedreamImageEndpoint, paintSeedreamImage } from './seedream-image'
+import { paintSeedreamImage, shouldUseSeedreamImageApi } from './seedream-image'
 
 interface Options {
   apiKey: string
@@ -49,10 +48,11 @@ export default class OpenAIResponses extends AbstractAISDKModel {
   }
 
   protected getCallSettings(options: CallChatCompletionOptions) {
-    const openaiProviderOptions = normalizeOpenAIReasoningOptions(
-      this.options.model.modelId,
-      options.providerOptions?.openai
-    )
+    const rawOpenAI = options.providerOptions?.openai
+    const openaiProviderOptions =
+      this.options.model.enableMax === true && rawOpenAI?.reasoningEffort === 'max'
+        ? rawOpenAI
+        : normalizeOpenAIReasoningOptions(this.options.model.modelId, rawOpenAI)
 
     return {
       temperature: this.options.temperature,
@@ -146,10 +146,7 @@ export default class OpenAIResponses extends AbstractAISDKModel {
     signal?: AbortSignal,
     callback?: (picBase64: string) => void | Promise<void>
   ): Promise<string[]> {
-    if (
-      isSeedreamImageModel(this.options.model.modelId) ||
-      isSeedreamImageEndpoint(this.options.apiHost, this.options.apiPath)
-    ) {
+    if (shouldUseSeedreamImageApi(this.options.model, this.options.apiHost, this.options.apiPath)) {
       return paintSeedreamImage(
         {
           apiKey: this.options.apiKey,

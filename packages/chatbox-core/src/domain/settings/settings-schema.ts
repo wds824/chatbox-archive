@@ -72,6 +72,9 @@ export const ProviderModelInfoSchema = z.object({
   capabilities: ModelCapabilityListSchema,
   contextWindow: z.number().optional().catch(undefined),
   maxOutput: z.number().optional().catch(undefined),
+  /** Per-model switches edited in the model editor. */
+  enableMax: z.boolean().optional().catch(undefined),
+  useSeedreamApi: z.boolean().optional().catch(undefined),
   overrides: ProviderModelOverridesSchema.optional().catch(undefined),
 })
 
